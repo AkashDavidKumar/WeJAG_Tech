@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/App.jsx';
+import { AuthProvider } from '../src/context/AuthContext.jsx';
 import { SiteContentProvider } from '../src/context/SiteContentContext.jsx';
 import { ThemeProvider } from '../src/context/ThemeContext.jsx';
 
@@ -9,9 +10,11 @@ function renderAtRoute(initialEntry) {
   return render(
     <ThemeProvider>
       <SiteContentProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </SiteContentProvider>
     </ThemeProvider>
   );

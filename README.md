@@ -33,6 +33,13 @@ Official company website and custom Visual CMS for **WeJAG Technologies** (`http
    npm run build
    ```
 
+5. **Initial Owner Provisioning (one-time, after creating the first user in Firebase Auth):**
+   ```bash
+   set GOOGLE_APPLICATION_CREDENTIALS=C:\path\to\service-account.json
+   node functions/src/bootstrapOwner.js owner@wejag.com "Owner Name"
+   ```
+   *(Never commit service-account JSON files or `.env.local` to Git.)*
+
 ## Documentation
 - [Project Plan](./PROJECT_PLAN.md)
 - [System Architecture](./ARCHITECTURE.md)

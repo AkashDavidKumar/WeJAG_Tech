@@ -39,4 +39,5 @@ All authorization is enforced server-side using Firebase Auth Custom Claims (`ro
 - **Firebase App Check:** Protects Cloud Functions, Firestore, and Storage from unauthorized clients.
 - **File Upload Validation:** Enforces allowed MIME types (`image/jpeg`, `image/png`, `image/webp`, `image/svg+xml`) and max file size (5 MB) in both client UI and `storage.rules`.
 - **Audit Logging:** Privileged actions (publishing, role changes, deletions, settings updates) are logged in `auditLogs` via Cloud Functions.
-- **Initial Owner Setup:** No public registration route exists; the initial `owner` account is provisioned via a secure one-time admin bootstrap script.
+- **Initial Owner Setup:** No public registration route exists; the initial `owner` account is provisioned via `functions/src/bootstrapOwner.js` using a local `GOOGLE_APPLICATION_CREDENTIALS` service-account key (never committed to Git).
+- **Team & Role Changes:** `teamMembers` writes are locked (`allow write: if false`) in `firestore.rules`. All team invitations, role updates, and account suspensions execute exclusively through trusted Cloud Functions (`inviteTeamMember`, `updateTeamMemberRole`, `setTeamMemberStatus`), which verify Firebase Custom Claims server-side and record `auditLogs`.

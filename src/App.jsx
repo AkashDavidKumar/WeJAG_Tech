@@ -1,7 +1,11 @@
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import PublicLayout from '@/components/layout/PublicLayout';
+import { PERMISSIONS } from '@/config/roles';
+import { AuthProvider } from '@/context/AuthContext';
 import { SiteContentProvider } from '@/context/SiteContentContext';
 import { ThemeProvider } from '@/context/ThemeContext';
+import ProtectedRoute from '@/features/authentication/ProtectedRoute';
 import AboutPage from '@/pages/public/AboutPage';
 import ContactPage from '@/pages/public/ContactPage';
 import HomePage from '@/pages/public/HomePage';
@@ -13,37 +17,168 @@ import ServiceDetailPage from '@/pages/public/ServiceDetailPage';
 import ServicesPage from '@/pages/public/ServicesPage';
 import TermsPage from '@/pages/public/TermsPage';
 
-function AdminPlaceholder() {
+const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
+const LoginPage = lazy(() => import('@/pages/admin/LoginPage'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
+const TeamPage = lazy(() => import('@/pages/admin/TeamPage'));
+const ModulePlaceholderPage = lazy(() => import('@/pages/admin/ModulePlaceholderPage'));
+
+function AdminSuspenseFallback() {
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center px-6 text-center bg-slate-950 text-slate-100">
-      <h1 className="text-2xl font-bold text-white">WeJAG Admin CMS</h1>
-      <p className="mt-2 text-sm text-slate-400">
-        Authentication &amp; Dashboard will be implemented in Phase 3.
-      </p>
-      <Link to="/" className="mt-6 text-sm text-sky-400 hover:underline">
-        Back to Home
-      </Link>
-    </main>
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-400 text-sm">
+      Loading admin module...
+    </div>
   );
 }
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/services" element={<ServicesPage />} />
-        <Route path="/services/:slug" element={<ServiceDetailPage />} />
-        <Route path="/portfolio" element={<PortfolioPage />} />
-        <Route path="/portfolio/:slug" element={<ProjectDetailPage />} />
-        <Route path="/contact" element={<ContactPage />} />
-        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-        <Route path="/terms-and-conditions" element={<TermsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-      <Route path="/admin/*" element={<AdminPlaceholder />} />
-    </Routes>
+    <Suspense fallback={<AdminSuspenseFallback />}>
+      <Routes>
+        {/* Public Website Routes */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/services" element={<ServicesPage />} />
+          <Route path="/services/:slug" element={<ServiceDetailPage />} />
+          <Route path="/portfolio" element={<PortfolioPage />} />
+          <Route path="/portfolio/:slug" element={<ProjectDetailPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms-and-conditions" element={<TermsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+
+        {/* Admin Auth Route */}
+        <Route path="/admin/login" element={<LoginPage />} />
+
+        {/* Protected Admin Routes */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute requiredPermission={PERMISSIONS.DASHBOARD_VIEW}>
+              <AdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/admin/dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboardPage />} />
+          <Route
+            path="pages"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAGES_READ}>
+                <ModulePlaceholderPage title="Pages Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="page-builder"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAGES_WRITE}>
+                <ModulePlaceholderPage title="Visual Page Builder" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="services"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.SERVICES_READ}>
+                <ModulePlaceholderPage title="Services Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="projects"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.PROJECTS_READ}>
+                <ModulePlaceholderPage title="Portfolio Projects Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="testimonials"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.TESTIMONIALS_READ}>
+                <ModulePlaceholderPage title="Testimonials Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="media"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.MEDIA_READ}>
+                <ModulePlaceholderPage title="Media Library" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="theme-editor"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.THEME_READ}>
+                <ModulePlaceholderPage title="Global Theme Editor" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="navigation"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.NAVIGATION_READ}>
+                <ModulePlaceholderPage title="Navigation Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="seo"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.SEO_READ}>
+                <ModulePlaceholderPage title="SEO Manager" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="inquiries"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.INQUIRIES_READ}>
+                <ModulePlaceholderPage title="Inquiries CRM" phase="Phase 5" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="notifications"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.NOTIFICATIONS_READ}>
+                <ModulePlaceholderPage title="Notifications Center" phase="Phase 6" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="team"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.TEAM_READ}>
+                <TeamPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.SETTINGS_READ}>
+                <ModulePlaceholderPage title="Site Settings" phase="Phase 4" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="audit-logs"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.AUDIT_LOGS_READ}>
+                <ModulePlaceholderPage title="Audit Logs" phase="Phase 7" />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
 
@@ -51,9 +186,11 @@ export default function App() {
   return (
     <ThemeProvider>
       <SiteContentProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <AuthProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </AuthProvider>
       </SiteContentProvider>
     </ThemeProvider>
   );

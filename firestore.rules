@@ -11,10 +11,6 @@ service cloud.firestore {
         : 'none';
     }
 
-    function isOwner() {
-      return role() == 'owner';
-    }
-
     function isAdminOrOwner() {
       return role() in ['owner', 'admin'];
     }
@@ -37,14 +33,15 @@ service cloud.firestore {
       allow write: if isAdminOrOwner();
     }
 
-    // Pages: public can read published only; editors+ can read/write
+    // Pages: public can read published only; editors+ can edit drafts; only admin/owner can publish or delete
     match /pages/{pageId} {
       allow read: if resource.data.status == 'published' || isTeamMember();
-      allow create, update: if isEditorOrAbove();
+      allow create, update: if isEditorOrAbove() &&
+        (request.resource.data.status != 'published' || isAdminOrOwner());
       allow delete: if isAdminOrOwner();
     }
 
-    // Page versions: team can read, editors+ can create, no public access
+    // Page versions: team can read, editors+ can create, immutable once written
     match /pageVersions/{versionId} {
       allow read: if isTeamMember();
       allow create: if isEditorOrAbove();
@@ -75,10 +72,10 @@ service cloud.firestore {
       allow write: if isEditorOrAbove();
     }
 
-    // Team members: team can read, privileged writes via Cloud Functions / Owner
+    // Team members: team can read; all writes MUST go through trusted Cloud Functions (Admin SDK)
     match /teamMembers/{memberId} {
       allow read: if isTeamMember();
-      allow write: if isOwner();
+      allow write: if false;
     }
 
     // Inquiries: strictly private; created via Cloud Functions
@@ -94,10 +91,12 @@ service cloud.firestore {
       }
     }
 
-    // Notifications: only recipients can read/update read status
+    // Notifications: only recipients can read/update readBy status
     match /notifications/{notificationId} {
       allow read: if isTeamMember() && request.auth.uid in resource.data.recipientUids;
-      allow update: if isTeamMember() && request.auth.uid in resource.data.recipientUids;
+      allow update: if isTeamMember() &&
+        request.auth.uid in resource.data.recipientUids &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
       allow create, delete: if false;
     }
 
