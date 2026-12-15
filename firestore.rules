@@ -111,6 +111,29 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Personal notification preferences: team members manage their own (Viewer read-only)
+    match /notificationPreferences/{uid} {
+      allow read: if isTeamMember() && request.auth.uid == uid;
+      allow write: if isTeamMember() &&
+        role() != 'viewer' &&
+        request.auth.uid == uid &&
+        request.resource.data.uid == uid;
+    }
+
+    // FCM device tokens: team members register/delete only their own tokens
+    match /fcmTokens/{tokenId} {
+      allow read, delete: if isTeamMember() && resource.data.uid == request.auth.uid;
+      allow create, update: if isTeamMember() &&
+        role() != 'viewer' &&
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Email delivery outbox logs: admin/owner read only, server-written
+    match /emailLogs/{logId} {
+      allow read: if isAdminOrOwner();
+      allow write: if false;
+    }
+
     // Audit logs: admin/owner read only, server-written
     match /auditLogs/{logId} {
       allow read: if isAdminOrOwner();

@@ -40,6 +40,18 @@ Official company website and custom Visual CMS for **WeJAG Technologies** (`http
    ```
    *(Never commit service-account JSON files or `.env.local` to Git.)*
 
+6. **Configure SMTP Secrets & Deploy Functions (Firebase Blaze Plan required):**
+   ```bash
+   firebase functions:secrets:set SMTP_HOST
+   firebase functions:secrets:set SMTP_PORT
+   firebase functions:secrets:set SMTP_USER
+   firebase functions:secrets:set SMTP_PASS
+   firebase functions:secrets:set SMTP_FROM_EMAIL
+   firebase functions:secrets:set SMTP_FROM_NAME
+   firebase functions:secrets:set SMTP_REPLY_TO
+   firebase deploy --only functions,firestore:rules,firestore:indexes
+   ```
+
 ## Documentation
 - [Project Plan](./PROJECT_PLAN.md)
 - [System Architecture](./ARCHITECTURE.md)

@@ -1,15 +1,145 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import {
+  createSmtpTransporter,
+  sendEmailWithOutbox,
+  validateSmtpConfig,
+} from './emailService.js';
+import {
+  renderCustomerInquiryConfirmation,
+  renderInquiryAssignment,
+  renderInternalNewInquiry,
+  renderTeamInvitation,
+} from './emailTemplates.js';
 
 initializeApp();
 
 const adminAuth = getAuth();
 const db = getFirestore();
+const messaging = getMessaging();
+
+const SMTP_HOST = defineSecret('SMTP_HOST');
+const SMTP_PORT = defineSecret('SMTP_PORT');
+const SMTP_USER = defineSecret('SMTP_USER');
+const SMTP_PASS = defineSecret('SMTP_PASS');
+const SMTP_FROM_EMAIL = defineSecret('SMTP_FROM_EMAIL');
+const SMTP_FROM_NAME = defineSecret('SMTP_FROM_NAME');
+const SMTP_REPLY_TO = defineSecret('SMTP_REPLY_TO');
+
+const EMAIL_SECRETS = [
+  SMTP_HOST,
+  SMTP_PORT,
+  SMTP_USER,
+  SMTP_PASS,
+  SMTP_FROM_EMAIL,
+  SMTP_FROM_NAME,
+  SMTP_REPLY_TO,
+];
 
 const ALLOWED_ROLES = ['owner', 'admin', 'editor', 'sales', 'viewer'];
 const ADMIN_ASSIGNABLE_ROLES = ['editor', 'sales', 'viewer'];
+
+function getSmtpRuntimeConfig() {
+  return {
+    host: SMTP_HOST.value(),
+    port: SMTP_PORT.value() || '587',
+    user: SMTP_USER.value(),
+    pass: SMTP_PASS.value(),
+    fromEmail: SMTP_FROM_EMAIL.value(),
+    fromName: SMTP_FROM_NAME.value() || 'WeJAG Technologies',
+    replyTo: SMTP_REPLY_TO.value() || SMTP_FROM_EMAIL.value(),
+  };
+}
+
+async function tryDispatchEmail({ idempotencyKey, to, subject, html, text, eventType, relatedId }) {
+  const cfg = getSmtpRuntimeConfig();
+  const check = validateSmtpConfig(cfg);
+  if (!check.valid) {
+    await db.collection('emailLogs').doc(idempotencyKey).set(
+      {
+        idempotencyKey,
+        eventType,
+        relatedId: relatedId || null,
+        to,
+        subject,
+        status: 'failed',
+        attempts: 0,
+        lastError: `SMTP secrets not configured: ${check.missing.join(', ')}`,
+        updatedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return { skipped: true, reason: 'smtp_not_configured' };
+  }
+
+  const transporter = createSmtpTransporter(cfg);
+  const from = `"${cfg.fromName}" <${cfg.fromEmail}>`;
+  return sendEmailWithOutbox({
+    db,
+    serverTimestamp: FieldValue.serverTimestamp,
+    transporter,
+    idempotencyKey,
+    from,
+    replyTo: cfg.replyTo,
+    to,
+    subject,
+    html,
+    text,
+    eventType,
+    relatedId,
+  });
+}
+
+async function sendFcmPushToUids({ uids = [], title, body, url = '/admin/notifications', alertKey }) {
+  if (!uids.length) return { sent: 0, removedInvalid: 0 };
+
+  const eligibleUids = [];
+  for (const uid of uids) {
+    const prefSnap = await db.collection('notificationPreferences').doc(uid).get();
+    const pref = prefSnap.exists ? prefSnap.data() : {};
+    if (pref.pushEnabled === false) continue;
+    if (alertKey && pref[alertKey] === false) continue;
+    eligibleUids.push(uid);
+  }
+
+  if (!eligibleUids.length) return { sent: 0, removedInvalid: 0 };
+
+  const tokenDocs = [];
+  for (const uid of eligibleUids) {
+    const snap = await db.collection('fcmTokens').where('uid', '==', uid).get();
+    snap.docs.forEach((d) => tokenDocs.push({ id: d.id, token: d.data().token }));
+  }
+
+  const tokens = tokenDocs.map((t) => t.token).filter(Boolean);
+  if (!tokens.length) return { sent: 0, removedInvalid: 0 };
+
+  const response = await messaging.sendEachForMulticast({
+    tokens,
+    notification: { title, body },
+    data: { url },
+  });
+
+  let removedInvalid = 0;
+  const invalidCodes = [
+    'messaging/registration-token-not-registered',
+    'messaging/invalid-registration-token',
+  ];
+
+  for (let i = 0; i < response.responses.length; i++) {
+    const res = response.responses[i];
+    if (!res.success && invalidCodes.includes(res.error?.code)) {
+      await db.collection('fcmTokens').doc(tokenDocs[i].id).delete();
+      removedInvalid++;
+    }
+  }
+
+  return { sent: response.successCount, removedInvalid };
+}
 
 function assertAuthorizedCaller(request, allowedCallerRoles) {
   if (!request.auth) {
@@ -42,7 +172,7 @@ async function writeAuditLog(actorUid, action, entityType, entityId, summary) {
   });
 }
 
-export const inviteTeamMember = onCall(async (request) => {
+export const inviteTeamMember = onCall({ secrets: EMAIL_SECRETS }, async (request) => {
   const callerRole = assertAuthorizedCaller(request, ['owner', 'admin']);
   const { email, name = '', role } = request.data || {};
 
@@ -96,6 +226,23 @@ export const inviteTeamMember = onCall(async (request) => {
     userRecord.uid,
     `Invited ${normalizedEmail} as ${role}`
   );
+
+  try {
+    const tpl = renderTeamInvitation({
+      inviteeEmail: normalizedEmail,
+      role,
+      invitedByEmail: request.auth.token?.email || 'Admin',
+    });
+    await tryDispatchEmail({
+      idempotencyKey: `team_invite_${userRecord.uid}`,
+      to: normalizedEmail,
+      ...tpl,
+      eventType: 'team_invitation',
+      relatedId: userRecord.uid,
+    });
+  } catch {
+    // Email failure does not roll back invitation
+  }
 
   return { uid: userRecord.uid, email: normalizedEmail, role };
 });
@@ -175,10 +322,9 @@ export const setTeamMemberStatus = onCall(async (request) => {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[0-9+\-()\s]{7,20}$/;
 
-export const submitInquiry = onCall(async (request) => {
+export const submitInquiry = onCall({ secrets: EMAIL_SECRETS }, async (request) => {
   const data = request.data || {};
 
-  // Honeypot spam check: bots that fill hidden "website" field are rejected
   if (data.website && String(data.website).trim() !== '') {
     throw new HttpsError('invalid-argument', 'Submission rejected.');
   }
@@ -276,7 +422,6 @@ export const submitInquiry = onCall(async (request) => {
     createdAt: FieldValue.serverTimestamp(),
   });
 
-  // In-app notification for Owner, Admin, and Sales team members
   const teamSnap = await db
     .collection('teamMembers')
     .where('role', 'in', ['owner', 'admin', 'sales'])
@@ -297,5 +442,114 @@ export const submitInquiry = onCall(async (request) => {
     });
   }
 
+  // Decoupled email & FCM dispatch (failures never lose the inquiry)
+  try {
+    const settingsSnap = await db.collection('siteSettings').doc('global').get();
+    const settingsData = settingsSnap.exists ? settingsSnap.data() : {};
+    const companyEmail =
+      settingsData?.notifications?.companyInquiryEmail || settingsData?.company?.email;
+
+    const customerTpl = renderCustomerInquiryConfirmation({
+      customerName: name,
+      referenceId: inquiryRef.id,
+      service,
+      contactEmail: companyEmail || 'contact@wejag.com',
+    });
+    await tryDispatchEmail({
+      idempotencyKey: `customer_confirm_${inquiryRef.id}`,
+      to: email,
+      ...customerTpl,
+      eventType: 'customer_inquiry_confirmation',
+      relatedId: inquiryRef.id,
+    });
+
+    if (companyEmail) {
+      const internalTpl = renderInternalNewInquiry({
+        referenceId: inquiryRef.id,
+        customerName: name,
+        customerEmail: email,
+        service,
+        priority: 'normal',
+      });
+      await tryDispatchEmail({
+        idempotencyKey: `internal_alert_${inquiryRef.id}`,
+        to: companyEmail,
+        ...internalTpl,
+        eventType: 'internal_new_inquiry',
+        relatedId: inquiryRef.id,
+      });
+    }
+  } catch {
+    // Logged safely in emailLogs; inquiry remains saved
+  }
+
+  try {
+    await sendFcmPushToUids({
+      uids: recipientUids,
+      title: `New Inquiry: ${service}`,
+      body: `${name} submitted a new inquiry.`,
+      url: '/admin/inquiries',
+      alertKey: 'newInquiryAlerts',
+    });
+  } catch {
+    // FCM failures do not fail inquiry creation
+  }
+
   return { id: inquiryRef.id, status: 'new' };
+});
+
+export const notifyInquiryAssigned = onCall({ secrets: EMAIL_SECRETS }, async (request) => {
+  assertAuthorizedCaller(request, ['owner', 'admin', 'sales']);
+  const { inquiryId, assigneeUid } = request.data || {};
+  if (!inquiryId || !assigneeUid) {
+    throw new HttpsError('invalid-argument', 'inquiryId and assigneeUid are required.');
+  }
+
+  const [inqSnap, memberSnap] = await Promise.all([
+    db.collection('inquiries').doc(inquiryId).get(),
+    db.collection('teamMembers').doc(assigneeUid).get(),
+  ]);
+
+  if (!inqSnap.exists || !memberSnap.exists) {
+    throw new HttpsError('not-found', 'Inquiry or team member not found.');
+  }
+
+  const inq = inqSnap.data();
+  const member = memberSnap.data();
+
+  await db.collection('notifications').add({
+    type: 'inquiry_assigned',
+    title: `Inquiry Assigned: ${inq.service}`,
+    message: `${inq.name}'s inquiry was assigned to you.`,
+    recipientUids: [assigneeUid],
+    relatedInquiryId: inquiryId,
+    readBy: [],
+    createdAt: FieldValue.serverTimestamp(),
+  });
+
+  if (member.email) {
+    const tpl = renderInquiryAssignment({
+      assigneeEmail: member.email,
+      referenceId: inquiryId,
+      service: inq.service,
+      priority: inq.priority || 'normal',
+    });
+    await tryDispatchEmail({
+      idempotencyKey: `assign_${inquiryId}_${assigneeUid}`,
+      to: member.email,
+      ...tpl,
+      eventType: 'inquiry_assigned',
+      relatedId: inquiryId,
+    });
+  }
+
+  await sendFcmPushToUids({
+    uids: [assigneeUid],
+    title: `Inquiry Assigned: ${inq.service}`,
+    body: `${inq.name}'s inquiry was assigned to you.`,
+    url: '/admin/inquiries',
+    alertKey: 'assignmentAlerts',
+  });
+
+  return { notified: true };
 });

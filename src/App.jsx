@@ -27,6 +27,7 @@ const ThemeEditorPage = lazy(() => import('@/pages/admin/ThemeEditorPage'));
 const NavigationManagerPage = lazy(() => import('@/pages/admin/NavigationManagerPage'));
 const TeamPage = lazy(() => import('@/pages/admin/TeamPage'));
 const InquiriesPage = lazy(() => import('@/pages/admin/InquiriesPage'));
+const NotificationsPage = lazy(() => import('@/pages/admin/NotificationsPage'));
 const ModulePlaceholderPage = lazy(() => import('@/pages/admin/ModulePlaceholderPage'));
 
 function AdminSuspenseFallback() {
@@ -162,7 +163,7 @@ export function AppRoutes() {
             path="notifications"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.NOTIFICATIONS_READ}>
-                <ModulePlaceholderPage title="Notifications Center" phase="Phase 6" />
+                <NotificationsPage />
               </ProtectedRoute>
             }
           />

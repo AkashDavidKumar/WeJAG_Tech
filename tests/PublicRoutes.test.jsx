@@ -6,6 +6,15 @@ import { AuthProvider } from '../src/context/AuthContext.jsx';
 import { SiteContentProvider } from '../src/context/SiteContentContext.jsx';
 import { ThemeProvider } from '../src/context/ThemeContext.jsx';
 
+vi.mock('@/services/firebase/config', () => ({
+  isFirebaseConfigured: false,
+  app: null,
+  auth: null,
+  db: null,
+  storage: null,
+  functions: null,
+}));
+
 vi.mock('@/services/firebase/inquiryService', () => ({
   submitPublicInquiry: vi.fn(async () => ({ id: 'inq_1', status: 'new' })),
   subscribeToInquiries: () => () => {},
