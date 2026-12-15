@@ -1,13 +1,27 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, Briefcase, FileText, FolderGit2, Inbox, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowRight, Briefcase, FolderGit2, Inbox, ShieldCheck } from 'lucide-react';
+import { getStatusMeta } from '@/config/inquiries';
 import { PERMISSIONS } from '@/config/roles';
 import { useAuth } from '@/context/AuthContext';
 import { useSiteContent } from '@/context/SiteContentContext';
+import { computeInquiryStats, subscribeToInquiries } from '@/services/firebase/inquiryService';
 import { getRoleLabel } from '@/utils/permissions';
 
 export default function AdminDashboardPage() {
   const { user, role, isFirebaseConfigured, can } = useAuth();
   const { enabledServices, publishedProjects } = useSiteContent();
+  const [inquiries, setInquiries] = useState([]);
+
+  const canReadInquiries = can(PERMISSIONS.INQUIRIES_READ);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured || !canReadInquiries) return;
+    const unsub = subscribeToInquiries(setInquiries, () => {});
+    return () => unsub();
+  }, [isFirebaseConfigured, canReadInquiries]);
+
+  const inquiryStats = computeInquiryStats(inquiries);
 
   const stats = [
     {
@@ -19,42 +33,44 @@ export default function AdminDashboardPage() {
       icon: ShieldCheck,
     },
     {
-      label: 'Total Pages',
-      value: 'Phase 4',
-      note: 'Firestore pages collection pending Phase 4',
-      icon: FileText,
+      label: 'Total Inquiries',
+      value: canReadInquiries ? (isFirebaseConfigured ? String(inquiryStats.total) : '0') : 'Restricted',
+      note: canReadInquiries
+        ? isFirebaseConfigured
+          ? `${inquiryStats.newCount} new • ${inquiryStats.inProgressCount} in progress`
+          : 'Configure Firebase for live inquiries'
+        : 'Not permitted for your role',
+      icon: Inbox,
     },
     {
-      label: 'Published Pages',
-      value: 'Phase 4',
-      note: 'CMS publishing connects in Phase 4',
-      icon: FileText,
+      label: 'Completed Inquiries',
+      value: canReadInquiries
+        ? isFirebaseConfigured
+          ? String(inquiryStats.completedCount)
+          : '0'
+        : 'Restricted',
+      note: 'Closed customer inquiries',
+      icon: Inbox,
     },
     {
       label: 'Active Services',
       value: String(enabledServices.length),
-      note: 'From local CMS-ready defaults',
+      note: 'Enabled service offerings',
       icon: Briefcase,
     },
     {
       label: 'Portfolio Projects',
       value: String(publishedProjects.length),
-      note: 'Demo showcases until Phase 4',
+      note: 'Published / demo showcases',
       icon: FolderGit2,
-    },
-    {
-      label: 'New Inquiries',
-      value: 'Phase 5',
-      note: 'Live CRM connects in Phase 5',
-      icon: Inbox,
     },
   ];
 
   const quickActions = [
     {
-      label: 'Manage Team & Roles',
-      to: '/admin/team',
-      permission: PERMISSIONS.TEAM_READ,
+      label: 'Inquiries CRM',
+      to: '/admin/inquiries',
+      permission: PERMISSIONS.INQUIRIES_READ,
     },
     {
       label: 'Pages Manager',
@@ -62,16 +78,18 @@ export default function AdminDashboardPage() {
       permission: PERMISSIONS.PAGES_READ,
     },
     {
-      label: 'Inquiries CRM',
-      to: '/admin/inquiries',
-      permission: PERMISSIONS.INQUIRIES_READ,
+      label: 'Visual Page Builder',
+      to: '/admin/page-builder',
+      permission: PERMISSIONS.PAGES_WRITE,
     },
     {
-      label: 'Global Theme Editor',
-      to: '/admin/theme-editor',
-      permission: PERMISSIONS.THEME_READ,
+      label: 'Manage Team & Roles',
+      to: '/admin/team',
+      permission: PERMISSIONS.TEAM_READ,
     },
   ].filter((a) => can(a.permission));
+
+  const recentInquiries = inquiries.slice(0, 5);
 
   return (
     <div className="space-y-8">
@@ -115,7 +133,7 @@ export default function AdminDashboardPage() {
         })}
       </section>
 
-      {/* Quick Actions & Recent Activity */}
+      {/* Quick Actions & Recent Inquiries */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
           <h2 className="text-base font-semibold text-white">Quick Actions</h2>
@@ -138,14 +156,48 @@ export default function AdminDashboardPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-white">Recent Activity</h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-sky-400" aria-hidden="true" />
+              <h2 className="text-base font-semibold text-white">Recent Inquiries</h2>
+            </div>
+            {canReadInquiries && (
+              <Link to="/admin/inquiries" className="text-xs text-sky-400 hover:underline">
+                View all
+              </Link>
+            )}
           </div>
-          <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-400">
-            No live audit activity yet. Real Firestore audit logs will appear here once Phase 7
-            audit logging is enabled.
-          </div>
+          {!canReadInquiries ? (
+            <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-400">
+              Inquiries are restricted for your role.
+            </div>
+          ) : recentInquiries.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-400">
+              No inquiries recorded yet.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {recentInquiries.map((inq) => {
+                const meta = getStatusMeta(inq.status);
+                return (
+                  <li
+                    key={inq.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-white truncate">{inq.name}</p>
+                      <p className="text-slate-400 truncate">{inq.service}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] ${meta.badgeClass}`}
+                    >
+                      {meta.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
       </div>
     </div>

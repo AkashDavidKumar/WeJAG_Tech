@@ -1,10 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../src/App.jsx';
 import { AuthProvider } from '../src/context/AuthContext.jsx';
 import { SiteContentProvider } from '../src/context/SiteContentContext.jsx';
 import { ThemeProvider } from '../src/context/ThemeContext.jsx';
+
+vi.mock('@/services/firebase/inquiryService', () => ({
+  submitPublicInquiry: vi.fn(async () => ({ id: 'inq_1', status: 'new' })),
+  subscribeToInquiries: () => () => {},
+  computeInquiryStats: () => ({ total: 0, newCount: 0, inProgressCount: 0, completedCount: 0 }),
+}));
 
 function renderAtRoute(initialEntry) {
   return render(
@@ -106,7 +112,7 @@ describe('Public Website Routes', () => {
     fireEvent.click(screen.getByRole('button', { name: /Submit Inquiry/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(/Inquiry Validated/i);
+      expect(screen.getByRole('status')).toHaveTextContent(/Inquiry Received/i);
     });
   });
 });

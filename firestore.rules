@@ -89,6 +89,17 @@ service cloud.firestore {
         allow read, create: if isSalesOrAbove();
         allow update, delete: if isAdminOrOwner();
       }
+
+      match /activity/{activityId} {
+        allow read: if isSalesOrAbove() || role() == 'viewer';
+        allow create: if isSalesOrAbove();
+        allow update, delete: if false;
+      }
+    }
+
+    // Server-side inquiry rate limits: never readable or writable by clients
+    match /inquiryRateLimits/{rateKey} {
+      allow read, write: if false;
     }
 
     // Notifications: only recipients can read/update readBy status

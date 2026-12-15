@@ -26,6 +26,7 @@ const PageBuilderPage = lazy(() => import('@/pages/admin/PageBuilderPage'));
 const ThemeEditorPage = lazy(() => import('@/pages/admin/ThemeEditorPage'));
 const NavigationManagerPage = lazy(() => import('@/pages/admin/NavigationManagerPage'));
 const TeamPage = lazy(() => import('@/pages/admin/TeamPage'));
+const InquiriesPage = lazy(() => import('@/pages/admin/InquiriesPage'));
 const ModulePlaceholderPage = lazy(() => import('@/pages/admin/ModulePlaceholderPage'));
 
 function AdminSuspenseFallback() {
@@ -153,7 +154,7 @@ export function AppRoutes() {
             path="inquiries"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.INQUIRIES_READ}>
-                <ModulePlaceholderPage title="Inquiries CRM" phase="Phase 5" />
+                <InquiriesPage />
               </ProtectedRoute>
             }
           />
