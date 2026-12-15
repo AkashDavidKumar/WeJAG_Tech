@@ -1,14 +1,14 @@
 # WeJAG Technologies — Development Progress
 
-## Current Phase: Phase 3 — Authentication & Admin Dashboard (Completed)
-**Next Phase:** Phase 4 — CMS & Visual Page Builder (Awaiting Approval)
+## Current Phase: Phase 4 — CMS & Visual Page Builder (Completed)
+**Next Phase:** Phase 5 — Inquiry Management & CRM (Awaiting Approval)
 
 | Phase | Description | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | **Phase 1** | Project Foundation | Completed | Commit `9342b9c` |
-| **Phase 2** | Public Website | Completed | Commit `baf71e5`, synced to GitHub `main` |
-| **Phase 3** | Authentication & Admin Dashboard | Completed | Firebase modular Auth, Custom-Claim RBAC (5 roles), `ProtectedRoute`, lazy-loaded `/admin/*` routes, `AdminLayout`, `AdminDashboardPage`, `TeamPage` foundation, hardened `firestore.rules`, Cloud Functions RBAC (`inviteTeamMember`, `updateTeamMemberRole`, `setTeamMemberStatus`), Owner bootstrap script, Vitest auth & RBAC suites |
-| **Phase 4** | CMS & Visual Page Builder | Pending | — |
+| **Phase 2** | Public Website | Completed | Commit `baf71e5` |
+| **Phase 3** | Authentication & Admin Dashboard | Completed | Commit `61ec848` |
+| **Phase 4** | CMS & Visual Page Builder | Completed | Pages Manager (`/admin/pages`), 3-panel Visual Drag-and-Drop Page Builder (`/admin/page-builder`, `/admin/pages/:id/edit`) with 14 validated blocks, Desktop/Tablet/Mobile & Live Preview, Draft/Publish/Archive/Version History (`pageVersions`), Global Theme Editor (`/admin/theme-editor`), Navigation Manager (`/admin/navigation`), Media upload foundation, dynamic published CMS pages (`/:slug`), and Vitest CMS suites |
 | **Phase 5** | Inquiry Management & CRM | Pending | — |
 | **Phase 6** | Email Automation & Notifications | Pending | — |
 | **Phase 7** | Security Hardening | Pending | — |
@@ -16,12 +16,14 @@
 
 ---
 
-## Phase 3 Checklist
-- [x] Inspect workspace, docs, Firebase config, and Git state
-- [x] Implement centralized RBAC roles & permission utilities (`src/config/roles.js`, `src/utils/permissions.js`)
-- [x] Implement Firebase Auth service & `AuthContext` with persistent session, password reset, email verification, and custom-claim role sync
-- [x] Build `/admin/login`, `ProtectedRoute`, `UnauthorizedView`, `AdminLayout` (collapsible sidebar, mobile drawer, breadcrumbs, profile menu), `AdminDashboardPage`, `TeamPage` foundation, and lazy-loaded placeholder routes
-- [x] Harden `firestore.rules` (editor publish restriction, server-only `teamMembers` writes), add Cloud Functions RBAC foundation (`functions/src/index.js`), and create Owner bootstrap script (`functions/src/bootstrapOwner.js`)
-- [x] Add Vitest tests (`tests/permissions.test.js`, `tests/AdminAuthRoutes.test.jsx`)
-- [x] Update documentation (`DEVELOPMENT_PROGRESS.md`, `SECURITY.md`, `ARCHITECTURE.md`, `README.md`)
+## Phase 4 Checklist
+- [x] Build structured 14-block registry & JSON validation (`src/features/page-builder/blockRegistry.js`, `BlockRenderer.jsx`)
+- [x] Build Firestore CMS service (`src/services/firebase/cmsService.js`) for `pages`, `pageVersions`, `siteSettings/global`, and `media`
+- [x] Build Page Management (`/admin/pages`) with create, search, status filter, duplicate, and permission-gated delete
+- [x] Build 3-panel Visual Page Builder (`/admin/page-builder`, `/admin/pages/:id/edit`) with drag-and-drop, Desktop/Tablet/Mobile preview, unsaved warning, Draft/Publish, and Version History restore
+- [x] Build Global Theme Editor (`/admin/theme-editor`) with presets, colors, typography, layout controls, and CSS variable propagation
+- [x] Build Navigation Manager (`/admin/navigation`) with URL safety validation and live Navbar/Footer sync
+- [x] Connect public dynamic routes (`/:slug`) to published CMS pages only (drafts return 404)
+- [x] Tighten `firestore.rules` (`pageVersions` create restricted to `admin`/`owner`) and update `firestore.indexes.json`
+- [x] Add Vitest tests (`tests/cmsValidation.test.js`, `tests/CmsBuilder.test.jsx`)
 - [x] Verify `npm run lint`, `npm test`, and `npm run build`

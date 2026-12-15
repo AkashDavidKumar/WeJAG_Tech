@@ -10,7 +10,10 @@ const ThemeContext = createContext({
 function applyThemeCssVariables(theme) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const { colors, typography, layout, mode } = theme;
+  const colors = theme?.colors || DEFAULT_THEME.colors;
+  const typography = theme?.typography || DEFAULT_THEME.typography;
+  const layout = theme?.layout || DEFAULT_THEME.layout;
+  const mode = theme?.mode || 'dark';
 
   if (mode === 'dark') {
     root.classList.add('dark');
@@ -29,11 +32,17 @@ function applyThemeCssVariables(theme) {
   root.style.setProperty('--color-border', colors.border);
   root.style.setProperty('--color-button', colors.button);
   root.style.setProperty('--color-button-hover', colors.buttonHover);
+  root.style.setProperty('--color-success', colors.success || DEFAULT_THEME.colors.success);
+  root.style.setProperty('--color-warning', colors.warning || DEFAULT_THEME.colors.warning);
+  root.style.setProperty('--color-error', colors.error || DEFAULT_THEME.colors.error);
 
   root.style.setProperty('--font-heading', typography.headingFont);
   root.style.setProperty('--font-body', typography.bodyFont);
+  root.style.setProperty('--font-size-body', typography.bodySize || '1rem');
+  root.style.setProperty('--line-height-body', typography.lineHeight || '1.6');
   root.style.setProperty('--radius-base', layout.borderRadius);
   root.style.setProperty('--radius-button', layout.buttonRadius);
+  root.style.setProperty('--radius-card', layout.cardRadius || '1rem');
   root.style.setProperty('--container-width', layout.containerWidth);
 }
 

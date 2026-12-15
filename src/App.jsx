@@ -7,6 +7,7 @@ import { SiteContentProvider } from '@/context/SiteContentContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import ProtectedRoute from '@/features/authentication/ProtectedRoute';
 import AboutPage from '@/pages/public/AboutPage';
+import CmsDynamicPage from '@/pages/public/CmsDynamicPage';
 import ContactPage from '@/pages/public/ContactPage';
 import HomePage from '@/pages/public/HomePage';
 import NotFoundPage from '@/pages/public/NotFoundPage';
@@ -20,6 +21,10 @@ import TermsPage from '@/pages/public/TermsPage';
 const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
 const LoginPage = lazy(() => import('@/pages/admin/LoginPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
+const PagesManagerPage = lazy(() => import('@/pages/admin/PagesManagerPage'));
+const PageBuilderPage = lazy(() => import('@/pages/admin/PageBuilderPage'));
+const ThemeEditorPage = lazy(() => import('@/pages/admin/ThemeEditorPage'));
+const NavigationManagerPage = lazy(() => import('@/pages/admin/NavigationManagerPage'));
 const TeamPage = lazy(() => import('@/pages/admin/TeamPage'));
 const ModulePlaceholderPage = lazy(() => import('@/pages/admin/ModulePlaceholderPage'));
 
@@ -46,6 +51,7 @@ export function AppRoutes() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/terms-and-conditions" element={<TermsPage />} />
+          <Route path="/:slug" element={<CmsDynamicPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
 
@@ -67,7 +73,15 @@ export function AppRoutes() {
             path="pages"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.PAGES_READ}>
-                <ModulePlaceholderPage title="Pages Manager" phase="Phase 4" />
+                <PagesManagerPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="pages/:id/edit"
+            element={
+              <ProtectedRoute requiredPermission={PERMISSIONS.PAGES_WRITE}>
+                <PageBuilderPage />
               </ProtectedRoute>
             }
           />
@@ -75,7 +89,7 @@ export function AppRoutes() {
             path="page-builder"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.PAGES_WRITE}>
-                <ModulePlaceholderPage title="Visual Page Builder" phase="Phase 4" />
+                <PageBuilderPage />
               </ProtectedRoute>
             }
           />
@@ -83,7 +97,7 @@ export function AppRoutes() {
             path="services"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.SERVICES_READ}>
-                <ModulePlaceholderPage title="Services Manager" phase="Phase 4" />
+                <ModulePlaceholderPage title="Services Manager" phase="Phase 4 (Content)" />
               </ProtectedRoute>
             }
           />
@@ -91,7 +105,7 @@ export function AppRoutes() {
             path="projects"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.PROJECTS_READ}>
-                <ModulePlaceholderPage title="Portfolio Projects Manager" phase="Phase 4" />
+                <ModulePlaceholderPage title="Portfolio Projects Manager" phase="Phase 4 (Content)" />
               </ProtectedRoute>
             }
           />
@@ -99,7 +113,7 @@ export function AppRoutes() {
             path="testimonials"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.TESTIMONIALS_READ}>
-                <ModulePlaceholderPage title="Testimonials Manager" phase="Phase 4" />
+                <ModulePlaceholderPage title="Testimonials Manager" phase="Phase 4 (Content)" />
               </ProtectedRoute>
             }
           />
@@ -107,7 +121,7 @@ export function AppRoutes() {
             path="media"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.MEDIA_READ}>
-                <ModulePlaceholderPage title="Media Library" phase="Phase 4" />
+                <ModulePlaceholderPage title="Media Library" phase="Phase 4 (Content)" />
               </ProtectedRoute>
             }
           />
@@ -115,7 +129,7 @@ export function AppRoutes() {
             path="theme-editor"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.THEME_READ}>
-                <ModulePlaceholderPage title="Global Theme Editor" phase="Phase 4" />
+                <ThemeEditorPage />
               </ProtectedRoute>
             }
           />
@@ -123,7 +137,7 @@ export function AppRoutes() {
             path="navigation"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.NAVIGATION_READ}>
-                <ModulePlaceholderPage title="Navigation Manager" phase="Phase 4" />
+                <NavigationManagerPage />
               </ProtectedRoute>
             }
           />
@@ -131,7 +145,7 @@ export function AppRoutes() {
             path="seo"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.SEO_READ}>
-                <ModulePlaceholderPage title="SEO Manager" phase="Phase 4" />
+                <ModulePlaceholderPage title="SEO Manager" phase="Phase 4 (SEO)" />
               </ProtectedRoute>
             }
           />
@@ -163,7 +177,7 @@ export function AppRoutes() {
             path="settings"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.SETTINGS_READ}>
-                <ModulePlaceholderPage title="Site Settings" phase="Phase 4" />
+                <ModulePlaceholderPage title="Site Settings" phase="Phase 5/6" />
               </ProtectedRoute>
             }
           />

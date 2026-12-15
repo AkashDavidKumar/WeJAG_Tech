@@ -41,10 +41,10 @@ service cloud.firestore {
       allow delete: if isAdminOrOwner();
     }
 
-    // Page versions: team can read, editors+ can create, immutable once written
+    // Page versions: team can read, admin/owner can create snapshots on publish, immutable once written
     match /pageVersions/{versionId} {
       allow read: if isTeamMember();
-      allow create: if isEditorOrAbove();
+      allow create: if isAdminOrOwner();
       allow update, delete: if false;
     }
 

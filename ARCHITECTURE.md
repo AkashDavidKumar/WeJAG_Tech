@@ -68,9 +68,10 @@ d:\weJAG_site\
 ## 3. Core Architectural Decisions
 
 ### 3.1 Structured Block-Based Page Builder (No Arbitrary HTML/JS)
-- Pages store an ordered array of validated block objects (`id`, `type`, `order`, `visible`, `content`, `styles`, `responsive`).
-- The frontend maps each `type` to a predefined, React-rendered component.
-- Any rich-text field is sanitized before rendering to prevent XSS.
+- Pages store an ordered array of validated block objects (`id`, `type`, `order`, `visible`, `content`, `styles`, `responsive`) defined in `src/features/page-builder/blockRegistry.js` (14 supported block types).
+- `BlockRenderer.jsx` maps each `type` to a predefined React component and rejects unknown types.
+- Any `rich_text` field is sanitized using `DOMPurify` (`sanitizeHtml`) before rendering to prevent XSS.
+- Publishing creates an immutable snapshot in `pageVersions` and updates `pages` atomically via Firestore batched writes.
 
 ### 3.2 Centralized Theme Engine
 - `siteSettings/global` stores theme tokens (colors, typography, radii, shadows, spacing).
