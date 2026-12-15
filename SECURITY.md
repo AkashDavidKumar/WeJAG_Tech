@@ -1,4 +1,4 @@
-# WeJAG Technologies — Security Architecture & Guidelines
+# WeJAG Technologies — Security Architecture & Audit Report
 
 ## 1. Role-Based Access Control (RBAC)
 All authorization is enforced server-side using Firebase Auth Custom Claims (`role`) and Firestore/Storage Security Rules. Client-side role checks are for UI presentation only.
@@ -7,7 +7,7 @@ All authorization is enforced server-side using Firebase Auth Custom Claims (`ro
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Owner** | Full | Full | Full | Full | Full |
 | **Admin** | Full | Full | Full | Editors & Sales only | Read Audit Logs |
-| **Editor** | Create, Edit, Upload | Read | None | None | None |
+| **Editor** | Create, Edit Drafts, Upload Raster | Read | None | None | None |
 | **Sales** | Read | None | Read, Update Status, Notes, Assign | None | None |
 | **Viewer** | Read | Read | Read permitted reports | None | None |
 
@@ -16,29 +16,26 @@ All authorization is enforced server-side using Firebase Auth Custom Claims (`ro
 ## 2. Public vs. Private Access Rules
 - **Unauthenticated Visitors:**
   - May ONLY read published `pages`, enabled `services`, published `projects`, published `testimonials`, `media`, and `siteSettings/global`.
-  - CANNOT read `inquiries`, `inquiries/*/notes`, `teamMembers`, `notifications`, `auditLogs`, or `pageVersions`.
-  - CANNOT write directly to `inquiries` from the client; inquiries must pass through the validated, rate-limited, App-Check-protected Cloud Function.
+  - CANNOT read `inquiries`, `inquiries/*/notes`, `inquiries/*/activity`, `teamMembers`, `notifications`, `emailLogs`, `auditLogs`, `inquiryRateLimits`, or `pageVersions`.
+  - CANNOT write directly to `inquiries`; inquiries must pass through the validated, rate-limited `submitInquiry` Cloud Function.
 
 ---
 
-## 3. Input Validation & XSS Prevention
+## 3. Input Validation, XSS, & Transport Security
 - **No Arbitrary HTML/JS:** The Visual Page Builder uses structured JSON blocks mapped to React components.
-- **Rich Text Sanitization:** All rich-text fields are sanitized using `DOMPurify` before rendering.
-- **Schema Validation:** Forms use `Zod` on the client and strict schema validation in Cloud Functions.
+- **Rich Text Sanitization:** All `rich_text` fields are sanitized using `DOMPurify` (`sanitizeHtml`).
+- **Hosting Security Headers (`firebase.json`):** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Strict-Transport-Security`.
+- **Firebase App Check:** Initialized via `ReCaptchaV3Provider` when `VITE_FIREBASE_APP_CHECK_SITE_KEY` is configured.
+- **Storage Rules (`storage.rules`):** Raster images (`jpeg`, `png`, `webp`, ≤5 MB) for `editor`+; `image/svg+xml` (≤1 MB) and deletes restricted to `admin`/`owner` to prevent SVG-based XSS.
 
 ---
 
-## 4. Secrets & Environment Protection
-- `.env` and service-account JSON files are strictly excluded via `.gitignore`.
-- `VITE_*` variables contain ONLY public Firebase web configuration (never SMTP passwords or Admin SDK keys).
-- SMTP credentials and server secrets are stored exclusively in Firebase Functions Secrets (`defineSecret`).
+## 4. Phase 7 Security Audit Findings
 
----
-
-## 5. Additional Protections
-- **Firebase App Check:** Protects Cloud Functions, Firestore, and Storage from unauthorized clients.
-- **File Upload Validation:** Enforces allowed MIME types (`image/jpeg`, `image/png`, `image/webp`, `image/svg+xml`) and max file size (5 MB) in both client UI and `storage.rules`.
-- **Audit Logging:** Privileged actions (publishing, role changes, deletions, settings updates) are logged in `auditLogs` via Cloud Functions.
-- **Inquiry & Spam Protection:** Public inquiries submit exclusively through the `submitInquiry` Cloud Function (`inquiries` client `create` is `false`). Server-side checks enforce honeypot rejection, field validation, 5-minute duplicate-submission prevention, and 15-minute rate limits (`inquiryRateLimits` is locked to server-only access). CSV exports neutralize spreadsheet formula injection (`=`, `+`, `-`, `@`).
-- **Initial Owner Setup:** No public registration route exists; the initial `owner` account is provisioned via `functions/src/bootstrapOwner.js` using a local `GOOGLE_APPLICATION_CREDENTIALS` service-account key (never committed to Git).
-- **Team & Role Changes:** `teamMembers` writes are locked (`allow write: if false`) in `firestore.rules`. All team invitations, role updates, and account suspensions execute exclusively through trusted Cloud Functions (`inviteTeamMember`, `updateTeamMemberRole`, `setTeamMemberStatus`), which verify Firebase Custom Claims server-side and record `auditLogs`.
+| Severity | Component | Finding | Fix Applied | Remaining Risk | Verification |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Medium** | `storage.rules` | `editor` could upload `image/svg+xml` and delete any `/media` file | Restricted SVG uploads (≤1 MB) and deletes to `admin`/`owner` | SVG files uploaded by Admin/Owner should still be trusted | Inspected & tested in `tests/securityHardening.test.jsx` |
+| **Medium** | `firebase.json` | Missing HTTP security headers on Firebase Hosting | Added `X-Frame-Options`, `X-Content-Type-Options`, `HSTS`, `Referrer-Policy`, `Permissions-Policy` | CSP header not added yet to avoid blocking dynamic Firebase/font origins prior to Phase 8 verification | Inspected & tested in `tests/securityHardening.test.jsx` |
+| **Low** | `src/services/firebase/config.js` | App Check was not initialized even when `VITE_FIREBASE_APP_CHECK_SITE_KEY` was set | Added `initializeAppCheck` with `ReCaptchaV3Provider` | Requires reCAPTCHA v3 site key in `.env.local` & Firebase Console enforcement | Code review & production build |
+| **Low** | `functions/src/index.js` | `notifyInquiryAssigned` did not record an `auditLogs` entry | Added `writeAuditLog('inquiry.assign', ...)` | Live execution requires Blaze deployment | Code review |
+| **High (Transitive)** | `npm audit --omit=dev` | `@grpc/grpc-js <=1.13.5` (via `firebase@11.x`) and `zod <4.6.6` require major-version bumps (`firebase@13.5.1`, `zod@4.6.7`) | Kept pinned versions per non-breaking policy; mitigated Zod memory exhaustion via strict `.max()` string bounds | Schedule major dependency upgrade window after Phase 8 | `npm audit --omit=dev` |

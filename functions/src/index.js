@@ -551,5 +551,13 @@ export const notifyInquiryAssigned = onCall({ secrets: EMAIL_SECRETS }, async (r
     alertKey: 'assignmentAlerts',
   });
 
+  await writeAuditLog(
+    request.auth.uid,
+    'inquiry.assign',
+    'inquiries',
+    inquiryId,
+    `Assigned inquiry to ${member.email || assigneeUid}`
+  );
+
   return { notified: true };
 });

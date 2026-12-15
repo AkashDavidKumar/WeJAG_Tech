@@ -1,20 +1,32 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function isAdminOrOwner() {
+      return request.auth != null &&
+        request.auth.token.role in ['owner', 'admin'];
+    }
+
     function isEditorOrAbove() {
       return request.auth != null &&
         request.auth.token.role in ['owner', 'admin', 'editor'];
     }
 
-    function isValidImage() {
+    function isValidRasterImage() {
       return request.resource.size <= 5 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/(jpeg|png|webp|svg\\+xml)');
+        request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    function isValidSvg() {
+      return request.resource.size <= 1 * 1024 * 1024 &&
+        request.resource.contentType == 'image/svg+xml';
     }
 
     match /media/{allPaths=**} {
       allow read: if true;
-      allow write: if isEditorOrAbove() && isValidImage();
-      allow delete: if isEditorOrAbove();
+      // Editors can upload raster images; only Admin/Owner can upload SVGs (XSS defense)
+      allow write: if (isEditorOrAbove() && isValidRasterImage()) ||
+        (isAdminOrOwner() && isValidSvg());
+      allow delete: if isAdminOrOwner();
     }
 
     match /{allPaths=**} {

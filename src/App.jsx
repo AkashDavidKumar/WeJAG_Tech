@@ -28,6 +28,7 @@ const NavigationManagerPage = lazy(() => import('@/pages/admin/NavigationManager
 const TeamPage = lazy(() => import('@/pages/admin/TeamPage'));
 const InquiriesPage = lazy(() => import('@/pages/admin/InquiriesPage'));
 const NotificationsPage = lazy(() => import('@/pages/admin/NotificationsPage'));
+const AuditLogsPage = lazy(() => import('@/pages/admin/AuditLogsPage'));
 const ModulePlaceholderPage = lazy(() => import('@/pages/admin/ModulePlaceholderPage'));
 
 function AdminSuspenseFallback() {
@@ -187,7 +188,7 @@ export function AppRoutes() {
             path="audit-logs"
             element={
               <ProtectedRoute requiredPermission={PERMISSIONS.AUDIT_LOGS_READ}>
-                <ModulePlaceholderPage title="Audit Logs" phase="Phase 7" />
+                <AuditLogsPage />
               </ProtectedRoute>
             }
           />

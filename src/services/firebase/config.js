@@ -1,4 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
@@ -20,6 +21,7 @@ let auth = null;
 let db = null;
 let storage = null;
 let functions = null;
+let appCheck = null;
 
 if (isFirebaseConfigured) {
   app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
@@ -27,6 +29,14 @@ if (isFirebaseConfigured) {
   db = getFirestore(app);
   storage = getStorage(app);
   functions = getFunctions(app);
+
+  const appCheckKey = import.meta.env.VITE_FIREBASE_APP_CHECK_SITE_KEY;
+  if (typeof window !== 'undefined' && appCheckKey) {
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(appCheckKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
 }
 
-export { app, auth, db, storage, functions };
+export { app, appCheck, auth, db, storage, functions };
