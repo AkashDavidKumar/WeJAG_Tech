@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return isSignedIn() && request.auth.token.role != null
+        ? request.auth.token.role
+        : 'none';
+    }
+
+    function isOwner() {
+      return role() == 'owner';
+    }
+
+    function isAdminOrOwner() {
+      return role() in ['owner', 'admin'];
+    }
+
+    function isEditorOrAbove() {
+      return role() in ['owner', 'admin', 'editor'];
+    }
+
+    function isSalesOrAbove() {
+      return role() in ['owner', 'admin', 'sales'];
+    }
+
+    function isTeamMember() {
+      return role() in ['owner', 'admin', 'editor', 'sales', 'viewer'];
+    }
+
+    // Global site settings: public read, admin/owner write
+    match /siteSettings/{docId} {
+      allow read: if true;
+      allow write: if isAdminOrOwner();
+    }
+
+    // Pages: public can read published only; editors+ can read/write
+    match /pages/{pageId} {
+      allow read: if resource.data.status == 'published' || isTeamMember();
+      allow create, update: if isEditorOrAbove();
+      allow delete: if isAdminOrOwner();
+    }
+
+    // Page versions: team can read, editors+ can create, no public access
+    match /pageVersions/{versionId} {
+      allow read: if isTeamMember();
+      allow create: if isEditorOrAbove();
+      allow update, delete: if false;
+    }
+
+    // Services: public can read enabled only; editors+ can manage
+    match /services/{serviceId} {
+      allow read: if resource.data.enabled == true || isTeamMember();
+      allow write: if isEditorOrAbove();
+    }
+
+    // Projects: public can read published only; editors+ can manage
+    match /projects/{projectId} {
+      allow read: if resource.data.status == 'published' || isTeamMember();
+      allow write: if isEditorOrAbove();
+    }
+
+    // Testimonials: public can read published only; editors+ can manage
+    match /testimonials/{testimonialId} {
+      allow read: if resource.data.published == true || isTeamMember();
+      allow write: if isEditorOrAbove();
+    }
+
+    // Media metadata: public read, editors+ write
+    match /media/{mediaId} {
+      allow read: if true;
+      allow write: if isEditorOrAbove();
+    }
+
+    // Team members: team can read, privileged writes via Cloud Functions / Owner
+    match /teamMembers/{memberId} {
+      allow read: if isTeamMember();
+      allow write: if isOwner();
+    }
+
+    // Inquiries: strictly private; created via Cloud Functions
+    match /inquiries/{inquiryId} {
+      allow read: if isSalesOrAbove() || role() == 'viewer';
+      allow create: if false;
+      allow update: if isSalesOrAbove();
+      allow delete: if isAdminOrOwner();
+
+      match /notes/{noteId} {
+        allow read, create: if isSalesOrAbove();
+        allow update, delete: if isAdminOrOwner();
+      }
+    }
+
+    // Notifications: only recipients can read/update read status
+    match /notifications/{notificationId} {
+      allow read: if isTeamMember() && request.auth.uid in resource.data.recipientUids;
+      allow update: if isTeamMember() && request.auth.uid in resource.data.recipientUids;
+      allow create, delete: if false;
+    }
+
+    // Audit logs: admin/owner read only, server-written
+    match /auditLogs/{logId} {
+      allow read: if isAdminOrOwner();
+      allow write: if false;
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

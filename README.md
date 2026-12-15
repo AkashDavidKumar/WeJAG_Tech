@@ -1,0 +1,41 @@
+# WeJAG Technologies
+
+Official company website and custom Visual CMS for **WeJAG Technologies** (`https://wejag.com`).
+
+## Tech Stack
+- **Frontend:** React, Vite, JavaScript, Tailwind CSS, React Router, Lucide React, Framer Motion, React Hook Form, Zod
+- **Backend:** Firebase (Auth, Firestore, Storage, Cloud Functions, Cloud Messaging, App Check, Hosting)
+- **Email:** Nodemailer (via Firebase Cloud Functions)
+- **Tooling:** ESLint, Prettier, Vitest
+
+## Getting Started
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your Firebase web configuration:
+   ```bash
+   cp .env.example .env.local
+   ```
+
+3. **Run development server:**
+   ```bash
+   npm run dev
+   ```
+
+4. **Run linting, tests, and production build:**
+   ```bash
+   npm run lint
+   npm test
+   npm run build
+   ```
+
+## Documentation
+- [Project Plan](./PROJECT_PLAN.md)
+- [System Architecture](./ARCHITECTURE.md)
+- [Database Schema](./DATABASE_SCHEMA.md)
+- [Security Architecture](./SECURITY.md)
+- [Development Progress](./DEVELOPMENT_PROGRESS.md)

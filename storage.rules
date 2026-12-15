@@ -1,0 +1,24 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isEditorOrAbove() {
+      return request.auth != null &&
+        request.auth.token.role in ['owner', 'admin', 'editor'];
+    }
+
+    function isValidImage() {
+      return request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp|svg\\+xml)');
+    }
+
+    match /media/{allPaths=**} {
+      allow read: if true;
+      allow write: if isEditorOrAbove() && isValidImage();
+      allow delete: if isEditorOrAbove();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
